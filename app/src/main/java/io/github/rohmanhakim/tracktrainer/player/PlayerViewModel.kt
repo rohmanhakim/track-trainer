@@ -25,6 +25,7 @@ import io.github.rohmanhakim.tracktrainer.countin.CountCancelReason
 import io.github.rohmanhakim.tracktrainer.countin.CountInConfig
 import io.github.rohmanhakim.tracktrainer.countin.CountInController
 import io.github.rohmanhakim.tracktrainer.countin.CountInPlayer
+import io.github.rohmanhakim.tracktrainer.countin.CountInState
 import io.github.rohmanhakim.tracktrainer.countin.CountInTrigger
 import io.github.rohmanhakim.tracktrainer.countin.CountInTriggers
 import io.github.rohmanhakim.tracktrainer.countin.HardcodedCountInConfig
@@ -33,6 +34,7 @@ import io.github.rohmanhakim.tracktrainer.data.local.LoopPoint
 import io.github.rohmanhakim.tracktrainer.data.local.Preset
 import io.github.rohmanhakim.tracktrainer.data.local.SourceType
 import io.github.rohmanhakim.tracktrainer.data.local.Track
+import io.github.rohmanhakim.tracktrainer.data.prefs.AppPreferences
 import io.github.rohmanhakim.tracktrainer.data.repo.LoopRepository
 import io.github.rohmanhakim.tracktrainer.data.repo.PresetRepository
 import io.github.rohmanhakim.tracktrainer.data.repo.TrackHealthChecker
@@ -42,10 +44,12 @@ import io.github.rohmanhakim.tracktrainer.loop.LoopController
 import io.github.rohmanhakim.tracktrainer.loop.LoopState
 import io.github.rohmanhakim.tracktrainer.youtube.Extractor
 import io.github.rohmanhakim.tracktrainer.youtube.ExtractionException
+import io.github.rohmanhakim.tracktrainer.metronome.OutputLatency
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -117,6 +121,7 @@ class PlayerViewModel @Inject constructor(
     private val bookkeeper: CacheBookkeeper,
     private val cache: SimpleCache,
     private val extractor: Extractor,
+    private val appPreferences: AppPreferences,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -169,7 +174,25 @@ class PlayerViewModel @Inject constructor(
         playbackSpeed = { currentSpeed },
     )
 
+    /** Count-in state machine state, consumed by the T03 overlay. */
+    val countInState: StateFlow<CountInState> = countIn.state
+
+    /** Measured output latency (T01), in nanos; probed once per session off the main thread. */
+    private val _countInLatencyNanos = MutableStateFlow(OutputLatency.FALLBACK_NS)
+    val countInLatencyNanos: StateFlow<Long> = _countInLatencyNanos.asStateFlow()
+
+    /** Device-level count-in latency nudge, ms (default 0 until T04 wires the settings UI). */
+    val countInNudgeMs: Flow<Int> = appPreferences.countInNudgeMs
+
     init {
+        // Probe output latency once per session off the main thread (T01); feeds the
+        // T03 overlay's latency compensation. Falls back to FALLBACK_NS (~50 ms) on failure.
+        viewModelScope.launch {
+            _countInLatencyNanos.value = withContext(Dispatchers.Default) {
+                OutputLatency.sessionNanos(context)
+            }
+        }
+
         // Log every loop seam so P3-2 deviation can be measured on-device via logcat.
         viewModelScope.launch {
             loopController.seamEvents.collect { event ->

@@ -31,6 +31,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
 import io.github.rohmanhakim.tracktrainer.R
 import io.github.rohmanhakim.tracktrainer.loop.LoopState
+import io.github.rohmanhakim.tracktrainer.countin.CountInState
+import io.github.rohmanhakim.tracktrainer.metronome.OutputLatency
 import io.github.rohmanhakim.tracktrainer.ui.study.StudyScreen
 
 /**
@@ -51,6 +53,9 @@ fun PlayerScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val player by viewModel.player.collectAsStateWithLifecycle()
+    val countInState by viewModel.countInState.collectAsStateWithLifecycle(CountInState.Idle)
+    val countInLatencyNanos by viewModel.countInLatencyNanos.collectAsStateWithLifecycle(OutputLatency.FALLBACK_NS)
+    val countInNudgeMs by viewModel.countInNudgeMs.collectAsStateWithLifecycle(0)
 
     LaunchedEffect(trackId) { viewModel.openTrack(trackId) }
 
@@ -112,6 +117,9 @@ fun PlayerScreen(
         onSaveLoop = { name -> scope.launch { viewModel.saveLoopPoint(name) } },
         onRenameLoop = { id, name -> scope.launch { viewModel.renameLoopPoint(id, name) } },
         onDeleteLoop = { id -> scope.launch { viewModel.deleteLoopPoint(id) } },
+        countInState = countInState,
+        countInLatencyNanos = countInLatencyNanos,
+        countInNudgeMs = countInNudgeMs,
         modifier = modifier,
     )
 

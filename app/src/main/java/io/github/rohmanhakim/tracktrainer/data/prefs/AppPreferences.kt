@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
@@ -40,7 +41,26 @@ class AppPreferences @Inject constructor(
         context.appDataStore.edit { it[CLOUD_HINT_SHOWN] = true }
     }
 
+    /**
+     * Device-level count-in latency nudge, milliseconds.
+     *
+     * Positive = "show the numeral later" (delays the visual flip relative to the
+     * heard click). Range is clamped to ±30 ms by the settings UI (T05). Defaults
+     * to 0 so the T03 overlay works before T04 wires the settings screen.
+     *
+     * Key is declared here now (read path) so the overlay can consume it; T04 adds
+     * the persistence/write path and T05 the UI clamp.
+     */
+    val countInNudgeMs: Flow<Int> = context.appDataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { it[COUNT_IN_NUDGE_MS] ?: 0 }
+
+    suspend fun setCountInNudgeMs(ms: Int) {
+        context.appDataStore.edit { it[COUNT_IN_NUDGE_MS] = ms.coerceIn(-30, 30) }
+    }
+
     private companion object {
         val CLOUD_HINT_SHOWN = booleanPreferencesKey("cloud_hint_shown")
+        val COUNT_IN_NUDGE_MS = intPreferencesKey("count_in_nudge_ms")
     }
 }

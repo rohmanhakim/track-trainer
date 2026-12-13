@@ -23,7 +23,7 @@ and per-session status/notes.
 |---|---|---|---|
 | T01 | Click engine: PCM synthesis + standalone `AudioTrack` absolute-time scheduler + output-latency measurement | done | feeds P4-1, P4-2, P4-3 |
 | T02 | Count-in controller: boundary-anchored state machine, triggers, freeze/resume/cancel | done | P4-1, P4-2 |
-| T03 | Count-in overlay: punch-in numerals, dimmed frame, ring, latency-compensated visual clock | not-started | P4-3 |
+| T03 | Count-in overlay: punch-in numerals, dimmed frame, ring, latency-compensated visual clock | in-progress | P4-3 |
 | T04 | Count-in config: `Preset` columns, Room migration 5→6, auto-save + restore | not-started | P4-4 |
 | T05 | Track settings screen ("count-in \| metronome"): destination + count-in controls + tempo input | not-started | P4-4 |
 | T06 | Phase 4 review & exit sweep | not-started | all P4-x |
@@ -365,7 +365,7 @@ without the settings screen — re-check at T05/T06. R2 latency/nudge findings f
 
 ## T03 — Count-in overlay + visual sync
 
-**Status:** not-started · **Depends on:** T02 · **Stories:** P4-3
+**Status:** in-progress · **Depends on:** T02 · **Stories:** P4-3
 
 ### Goal
 The visuals of 01-product-overview §5.2 "Count-in overlay": dimmed frozen frame,
@@ -422,9 +422,52 @@ numeral flips coincide with *heard* clicks within ~±30 ms (P4-3).
 - [ ] `assembleDebug` + `testDebugUnitTest` green, zero new warnings.
 
 ### Session notes
-(empty — fill during session)
+**Implemented (2026-11-16):**
+- `ui/shared/CountInOverlay.kt` — pure `mapToVisuals` (documented sign convention:
+  `effectiveNow = now − latency − nudge`; `nudge > 0` = show later) + composable:
+  scrim, countdown numeral (N…1, glow), beat-progress ring, single `withFrameNanos`
+  clock, `Go` fade-out over 250 ms (`GO_FADE_NS`), `COUNT_IN_OVERLAY_TAG` test tag.
+  Frame loop is **phase-keyed** (`0 idle / 1 counting / 2 Go-fade`): zero per-vsync
+  work while idle (an always-on loop blocks Compose test idling and wastes frames).
+- Wiring: `AppPreferences.countInNudgeMs` (read + ±30 clamp setter, key now so T03
+  works before T04), `PlayerViewModel` exposes `countInState` /
+  `countInLatencyNanos` (`StateFlow`, probed once off-main-thread) / `countInNudgeMs`;
+  overlay mounted over `PlayerSurface` in **both** `PortraitStudy` and
+  `LandscapeFallback`; `PlayerScreen` collects + passes all three.
+- Tests: **12/12** `CountInOverlayTest` (display mapping + latency-shift direction +
+  nudge sign + prep/boundary cases); **4/4** `CountInOverlayUiTest` structural
+  (show / hide / cancel-clears / Go-fade) — manual frame clock (`mainClock.autoAdvance
+  = false`), the canonical pattern for frame-animated composables: the clock-driven
+  loop otherwise yields `ComposeNotIdleException` ("infinite recomposition").
+- Deferred: numeral 0.8→1.0 scale + fade "punch" animation — needs
+  `androidx.compose.animation` as a direct dependency (currently only transitive);
+  add the alias at T05/T06 grooming if wanted. `tickIndex` kept in the signature for it.
 
-## T04 — Count-in config: schema + persistence
+**Verification (all green after `clean`, 2026-11-16):** `assembleDebug` +
+`testDebugUnitTest` (**143/143**) + `lintDebug` EXIT=0, zero new warnings;
+`connectedDebugAndroidTest` **6/6 on Pixel_4 emulator (API 37)** —
+`ExampleInstrumentedTest`, rewritten `Migration3to4Test`, 4× `CountInOverlayUiTest`.
+
+**Discoveries → fixed (owner approved fixing all three pre-existing blockers):**
+- *Room unit tests "AppDatabase_Impl does not exist" + APK crash*: stale
+  configuration-cache entry had dropped KSP's output dir from `compileDebugKotlin`
+  sources — fresh entry / `--no-configuration-cache` compiled it; recurrence pattern
+  recorded as **R17** (clean rebuild = mitigation).
+- *`Migration3to4Test` didn't compile*: written against removed Room
+  `MigrationTestHelper` APIs — rewritten with the proven raw-DDL +
+  `Room.databaseBuilder` pattern (same as unit `AppDatabaseMigration45Test`); validates
+  3→4→5 on-device.
+- *Lint error* `ClickLoopback.kt:177 MissingPermission`: `@SuppressLint` on
+  `trySource` (runtime `SecurityException` already handled in `start()`).
+- *Incremental Hilt incoherence* (Robolectric `ClassCastException`) → also **R17**.
+- *MIUI (region `id`) Redmi blocks USB installs* (`INSTALL_FAILED_USER_RESTRICTED`,
+  no dialog) — instrumented suite therefore ran via `ANDROID_SERIAL=emulator-5554`
+  on the existing Pixel_4 AVD; owner-side: verify "Install via USB" developer toggle
+  (may need Mi Account) before on-device connected runs.
+
+**Remaining for T03 acceptance (owner, manual):** P4-3 ±30 ms flip-vs-click at 60/180
+BPM with headphones; overlay-over-frozen-frame visual check in **portrait + landscape**
+with a real track (dim shows the frozen tab, gone before music plays).
 
 **Status:** not-started · **Depends on:** T02 · **Stories:** P4-4
 

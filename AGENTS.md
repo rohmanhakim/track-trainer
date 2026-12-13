@@ -37,7 +37,12 @@ speed control, A-B loop, animated count-in, tap-tempo metronome, volume boost.
   `AudioTrack` absolute-time scheduler, output-latency probe (gate-ready). **T02
   done** — `countin/` state machine: triggers, freeze/resume/cancel, decision-7
   intent, on-device verified (33-seam soak + 8/8 post-fix A-anchors; prep lateness
-  43–86 ms — pre-build not needed). Next: **T03** (overlay).
+  43–86 ms — pre-build not needed). **T03 in-progress** — overlay implemented
+  (`ui/shared/CountInOverlay.kt`, phase-keyed frame clock, latency/nudge wiring both
+  orientations) + automated green (12/12 unit mapping tests, 4/4 structural ui-tests,
+  lint, 143/143 suite). Remaining: owner's manual P4-3 ±30 ms headphone check +
+  portrait/landscape visual check with a real track (see `docs/tasks/phase-4.md`
+  session notes; incremental-build gotchas → risks R17).
 - Then follow `docs/03-roadmap.md`: one phase at a time, stories + acceptance
   criteria, Definition of Done applies (§10).
 
@@ -69,7 +74,9 @@ export JAVA_HOME=/home/arif/android-studio/jbr   # add to ~/.bashrc to make perm
 ./gradlew assembleDebug
 # Unit tests         ✓ verified BUILD SUCCESSFUL
 ./gradlew testDebugUnitTest
-# Instrumented tests (device required — not run yet)
+# Instrumented tests (verified 6/6 on Pixel_4 emulator API 37 via
+# ANDROID_SERIAL=emulator-5554; the Redmi blocks USB installs — MIUI
+# "Install via USB" toggle needs owner-side verification, risks R17)
 ./gradlew connectedDebugAndroidTest
 # Lint               ✓ verified BUILD SUCCESSFUL (first run downloads ~100 MB of
 #                    lint jars from dl.google.com — takes minutes, may need retry)

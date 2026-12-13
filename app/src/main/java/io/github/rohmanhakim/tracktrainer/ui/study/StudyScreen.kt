@@ -39,6 +39,8 @@ import io.github.rohmanhakim.tracktrainer.data.local.LoopPoint
 import io.github.rohmanhakim.tracktrainer.library.formatDuration
 import io.github.rohmanhakim.tracktrainer.player.PlayerUiState
 import io.github.rohmanhakim.tracktrainer.loop.LoopState
+import io.github.rohmanhakim.tracktrainer.countin.CountInState
+import io.github.rohmanhakim.tracktrainer.ui.shared.CountInOverlay
 import io.github.rohmanhakim.tracktrainer.ui.shared.SpeedControls
 import io.github.rohmanhakim.tracktrainer.ui.shared.Transport
 
@@ -82,6 +84,12 @@ fun StudyScreen(
     onSaveLoop: (String) -> Unit,
     onRenameLoop: (Long, String) -> Unit,
     onDeleteLoop: (Long) -> Unit,
+    /** Current count-in state machine state (T03 overlay). Null = not counting. */
+    countInState: CountInState?,
+    /** Measured output latency, nanos (T01). */
+    countInLatencyNanos: Long,
+    /** Device-level count-in latency nudge, ms (default 0). */
+    countInNudgeMs: Int,
     modifier: Modifier = Modifier,
 ) {
     val configuration = LocalConfiguration.current
@@ -121,6 +129,9 @@ fun StudyScreen(
                 onSeek = onSeek,
                 speed = speed,
                 onSpeedChange = onSpeedChange,
+                countInState = countInState,
+                countInLatencyNanos = countInLatencyNanos,
+                countInNudgeMs = countInNudgeMs,
                 modifier = content,
             )
         } else {
@@ -151,6 +162,9 @@ fun StudyScreen(
                     deleteId = id
                     deleteDialogOpen = true
                 },
+                countInState = countInState,
+                countInLatencyNanos = countInLatencyNanos,
+                countInNudgeMs = countInNudgeMs,
                 modifier = content,
             )
         }
@@ -236,6 +250,9 @@ private fun PortraitStudy(
     onSaveLoop: (String) -> Unit,
     onRenameClick: (Long) -> Unit,
     onDeleteClick: (Long) -> Unit,
+    countInState: CountInState?,
+    countInLatencyNanos: Long,
+    countInNudgeMs: Int,
     modifier: Modifier = Modifier,
 ) {
     val error = uiState.error
@@ -245,13 +262,24 @@ private fun PortraitStudy(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Video pinned top ~40 % (letterboxed black box when no player is attached yet).
-        PlayerSurface(
-            player = player,
+        Box(
             modifier = Modifier
                 .weight(VIDEO_PORTRAIT_HEIGHT_FRACTION)
                 .fillMaxWidth()
                 .background(Color.Black),
-        )
+        ) {
+            PlayerSurface(
+                player = player,
+                modifier = Modifier.fillMaxSize(),
+            )
+            // T03: count-in overlay over the frozen video surface.
+            CountInOverlay(
+                state = countInState ?: CountInState.Idle,
+                latencyNanos = countInLatencyNanos,
+                nudgeMs = countInNudgeMs,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         when {
             error != null -> Text(
@@ -376,13 +404,27 @@ private fun LandscapeFallback(
     onSeek: (Long) -> Unit,
     speed: Float,
     onSpeedChange: (Float) -> Unit,
+    countInState: CountInState?,
+    countInLatencyNanos: Long,
+    countInNudgeMs: Int,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        PlayerSurface(
-            player = player,
+        Box(
             modifier = Modifier.fillMaxSize().background(Color.Black),
-        )
+        ) {
+            PlayerSurface(
+                player = player,
+                modifier = Modifier.fillMaxSize(),
+            )
+            // T03: count-in overlay over the frozen video surface.
+            CountInOverlay(
+                state = countInState ?: CountInState.Idle,
+                latencyNanos = countInLatencyNanos,
+                nudgeMs = countInNudgeMs,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         if (uiState.error != null) {
             Text(

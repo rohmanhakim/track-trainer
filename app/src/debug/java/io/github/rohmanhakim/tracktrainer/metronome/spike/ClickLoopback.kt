@@ -1,5 +1,6 @@
 package io.github.rohmanhakim.tracktrainer.metronome.spike
 
+import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -173,6 +174,9 @@ class MicRecorder(private val sampleRate: Int = 48_000) {
         minBuf,
     )
 
+    // Constructing AudioRecord for mic capture implies RECORD_AUDIO (lint). The spike
+    // handles the actual grant failure at runtime: start() catches SecurityException.
+    @SuppressLint("MissingPermission")
     private fun trySource(source: Int, minBuf: Int): AudioRecord? {
         val rec = AudioRecord(
             source,
