@@ -26,7 +26,7 @@
     <string name="youtube_added">Added “%s”</string>
     <string name="tt_youtube_resolve_failed">Could not resolve this YouTube link</string>
     <string name="hint_extraction_fallback">Try a direct media URL or import a local file instead.</string>
-    <string name="resolving_link">Resolving link… this can take 30–60 s</string>
+    <string name="resolving_link">Resolving link… this can take a minute or two</string>
 
     <!-- T03 P2-8: expired direct URL -->
     <string name="error_url_expired">URL expired — paste a new one</string>
